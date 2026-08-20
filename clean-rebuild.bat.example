@@ -1,0 +1,61 @@
+@echo off
+REM Run from "x64 Native Tools Command Prompt for VS" (Developer Command Prompt).
+REM Uses Ninja + MSVC — works with VS 2022, VS 2025 (v18), etc.
+
+if "%VCPKG_ROOT%"=="" (
+  if exist "D:\Microsoft Visual Studio\VC\vcpkg\vcpkg.exe" (
+    set "VCPKG_ROOT=D:\Microsoft Visual Studio\VC\vcpkg"
+  ) else if exist "D:\dev\vcpkg\vcpkg.exe" (
+    set "VCPKG_ROOT=D:\dev\vcpkg"
+  ) else (
+    echo ERROR: Set VCPKG_ROOT first.
+    exit /b 1
+  )
+)
+
+set "CMAKE_EXE=D:\Microsoft Visual Studio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+set "NINJA_EXE=D:\Microsoft Visual Studio\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
+if not exist "%CMAKE_EXE%" (
+  echo ERROR: cmake.exe not found at:
+  echo   %CMAKE_EXE%
+  exit /b 1
+)
+if not exist "%NINJA_EXE%" (
+  echo ERROR: ninja.exe not found. In VS Installer, add "C++ CMake tools for Windows".
+  exit /b 1
+)
+
+cd /d "%~dp0"
+
+echo Removing old build folders...
+if exist build rmdir /s /q build
+if exist out rmdir /s /q out
+
+echo.
+echo Installing vcpkg dependencies (curl)...
+"%VCPKG_ROOT%\vcpkg.exe" install --triplet x64-windows
+if errorlevel 1 (
+  echo Manifest install failed, trying direct package install...
+  "%VCPKG_ROOT%\vcpkg.exe" install curl:x64-windows
+  if errorlevel 1 exit /b 1
+)
+
+echo.
+echo Configuring Release build (Ninja)...
+"%CMAKE_EXE%" -B build -G Ninja ^
+  -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_MAKE_PROGRAM="%NINJA_EXE%" ^
+  -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" ^
+  -DVCPKG_TARGET_TRIPLET=x64-windows
+if errorlevel 1 exit /b 1
+
+echo.
+echo Building Release...
+"%CMAKE_EXE%" --build build
+if errorlevel 1 exit /b 1
+
+echo.
+echo Done. Test all endpoints:
+echo   copy .env.example .env
+echo   notepad .env
+echo   build\lmw_integration_runner.exe

@@ -1,0 +1,8 @@
+{
+  "name": "lmw-sdk-c",
+  "version-string": "1.0.0",
+  "builtin-baseline": "f6672d8e480ccdecddfad3fd1b838ba369ffe6cd",
+  "dependencies": [
+    "curl"
+  ]
+}
